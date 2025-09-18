@@ -17,16 +17,15 @@ def filteredGradient(im, sigma):
     ksize = int(np.ceil(3 * sigma))
     x = np.arange(-ksize, ksize + 1)
     gaussian = np.exp(-(x**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma)
-    gaussian = np.expand_dims(gaussian, 1)
-    first_der = np.arange(-ksize, ksize + 1)
-    first_der = -first_der * np.exp(-(first_der**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma**3)
-    first_der = np.expand_dims(first_der, 1)
+    gaussian = np.expand_dims(gaussian, 0)
+    first_der = -x * np.exp(-(x**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma**3)
+    first_der = np.expand_dims(first_der, 0)
 
     Fx = cv2.filter2D(im, ddepth = -1, kernel = gaussian.T)
-    Fx = cv2.filter2D(Fx, ddepth = -1, kernel = first_der.T)
+    Fx = cv2.filter2D(Fx, ddepth = -1, kernel = first_der)
 
     Fy = cv2.filter2D(im, ddepth = -1, kernel = gaussian)
-    Fy = cv2.filter2D(Fy, ddepth = -1, kernel = first_der)
+    Fy = cv2.filter2D(Fy, ddepth = -1, kernel = first_der.T)
     return Fx, Fy
 
 
@@ -58,29 +57,29 @@ def suppression(F, D):
     # Returns:
     # I: 2D double array with shape (height, width). The output thinned
     #        edge image.
-    I = np.zeros_like(F)
-
     height, width = F.shape
+    I = np.zeros_like(F)
+    F = np.pad(F, pad_width=1, mode='constant', constant_values=0)
     angles = np.array([0, np.pi/4, np.pi/2, 3*np.pi/4, np.pi])
 
-    for i in range(1, height - 1):
-        for j in range(1, width - 1):
+    for i in range(0, height):
+        for j in range(0, width):
             d_angle = D[i, j]
             diff = angles - d_angle
             angle_index = np.argmin(diff * diff)
     
             if angle_index == 0 or angle_index == 4:
-                if F[i, j] >= F[i, j + 1] and F[i, j] >= F[i, j - 1]:
-                    I[i, j] = F[i, j]
+                if F[i + 1, j + 1] >= F[i + 1, j + 2] and F[i + 1, j + 1] >= F[i + 1, j]:
+                    I[i, j] = F[i + 1, j + 1]
             elif angle_index == 1:
-                if F[i, j] >= F[i + 1, j - 1] and F[i, j] >= F[i - 1, j + 1]:
-                    I[i, j] = F[i, j]
+                if F[i + 1, j + 1] >= F[i + 2, j] and F[i + 1, j + 1] >= F[i, j + 2]:
+                    I[i, j] = F[i + 1, j + 1]
             elif angle_index == 2:
-                if F[i, j] >= F[i + 1, j] and F[i, j] >= F[i - 1, j]:
-                    I[i, j] = F[i, j]
+                if F[i + 1, j + 1] >= F[i + 2, j + 1] and F[i + 1, j + 1] >= F[i , j + 1]:
+                    I[i, j] = F[i + 1, j + 1]
             elif angle_index == 3:
-                if F[i, j] >= F[i + 1, j + 1] and F[i, j] >= F[i - 1, j - 1]:
-                    I[i, j] = F[i, j]
+                if F[i + 1, j + 1] >= F[i, j] and F[i + 1, j + 1] >= F[i + 2, j + 2]:
+                    I[i, j] = F[i + 1, j + 1]
     return I
 
 
