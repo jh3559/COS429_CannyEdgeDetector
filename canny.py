@@ -14,13 +14,19 @@ def filteredGradient(im, sigma):
     #     gradients.
     # Fy: 2D double array with shape (height, width). The vertical
     #     gradients.
-    ksize = 3 * sigma
-    kernel = np.arange(-ksize, ksize + 1)
-    kernel = -kernel * np.exp(-(kernel**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma**3)
-    kernel = np.expand_dims(kernel, 1)
+    ksize = int(np.ceil(3 * sigma))
+    x = np.arange(-ksize, ksize + 1)
+    gaussian = np.exp(-(x**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma)
+    gaussian = np.expand_dims(gaussian, 1)
+    first_der = np.arange(-ksize, ksize + 1)
+    first_der = -first_der * np.exp(-(first_der**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma**3)
+    first_der = np.expand_dims(first_der, 1)
 
-    Fx = cv2.filter2D(im, ddepth = -1, kernel = kernel)
-    Fy = cv2.filter2D(im, ddepth = -1, kernel = kernel.T)
+    Fx = cv2.filter2D(im, ddepth = -1, kernel = gaussian.T)
+    Fx = cv2.filter2D(Fx, ddepth = -1, kernel = first_der.T)
+
+    Fy = cv2.filter2D(im, ddepth = -1, kernel = gaussian)
+    Fy = cv2.filter2D(Fy, ddepth = -1, kernel = first_der)
     return Fx, Fy
 
 
