@@ -16,14 +16,20 @@ def filteredGradient(im, sigma):
     #     gradients.
     ksize = int(np.ceil(3 * sigma))
     x = np.arange(-ksize, ksize + 1)
+
+    # horizontal Gaussian filter
     gaussian = np.exp(-(x**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma)
     gaussian = np.expand_dims(gaussian, 0)
+
+    # horizontal 1st derivative filter
     first_der = -x * np.exp(-(x**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma**3)
     first_der = np.expand_dims(first_der, 0)
    
+    # vertical smoothing and horizontal derivative
     Fx = cv2.filter2D(im, ddepth = -1, kernel = gaussian.T)
     Fx = cv2.filter2D(Fx, ddepth = -1, kernel = first_der)
 
+    # horizontal smoothing and vertical derivative
     Fy = cv2.filter2D(im, ddepth = -1, kernel = gaussian)
     Fy = cv2.filter2D(Fy, ddepth = -1, kernel = first_der.T)
     return Fx, Fy
@@ -57,17 +63,20 @@ def suppression(F, D):
     # Returns:
     # I: 2D double array with shape (height, width). The output thinned
     #        edge image.
+
     height, width = F.shape
     I = np.zeros_like(F)
+    # 0-padding around f to handle edge pixels
     Fp = np.pad(F, pad_width=1, mode='constant', constant_values=0)
     angles = np.array([0, np.pi/4, np.pi/2, 3*np.pi/4, np.pi])
 
     for i in range(0, height):
         for j in range(0, width):
-            d_angle = D[i, j]
-            diff = angles - d_angle
+            # find most aligned angle
+            diff = angles - D[i, j]
             angle_index = np.argmin(diff * diff)
     
+            # compare with neighboring pixels along the edge direction
             if angle_index == 0 or angle_index == 4:
                 if Fp[i + 1, j + 1] >= Fp[i + 1, j + 2] and Fp[i + 1, j + 1] >= Fp[i + 1, j]:
                     I[i, j] = Fp[i + 1, j + 1]
@@ -96,13 +105,14 @@ def hysteresisThresholding(I, D, tL, tH):
     # Returns:
     # edgeMap: 2D binary array with shape (height, width). Output edge map,
     #          where edges are 1 and other pixels are 0. 
-    max_val = np.max(I)
-    normalized_I = I / max_val
+
+    normalized_I = I / np.max(I)
     strong_edges = (normalized_I > tH)
     strong_coords = np.where(strong_edges)
     edge_map = np.zeros_like(normalized_I)
     visited = np.zeros_like(normalized_I, dtype=bool)
 
+    # helper function facilitating edge completion
     def dfs(i, j):
         if i < 0 or i >= I.shape[0] or j < 0 or j >= I.shape[1]:
             return
@@ -113,30 +123,27 @@ def hysteresisThresholding(I, D, tL, tH):
 
         visited[i, j] = True
         edge_map[i, j] = 1
-        angles = [0, np.pi/4, np.pi/2, 3*np.pi/4, np.pi]
 
-        d_angle = D[i, j]
-        min_diff = np.inf
-        orient_angle = None
-
-        for angle in angles:
-            if abs(d_angle - angle) < min_diff:
-                orient_angle = angle
-                min_diff = abs(d_angle - angle)
+        # find most aligned angle
+        angles = np.array([0, np.pi/4, np.pi/2, 3*np.pi/4, np.pi])
+        diff = angles - D[i, j]
+        angle_index = np.argmin(diff * diff)
         
-        if orient_angle == 0 or orient_angle == np.pi:
+        # recursively search for neighboring along angle
+        if angle_index == 0 or angle_index == 4:
             dfs(i, j + 1)
             dfs(i, j - 1)
-        elif orient_angle == np.pi/4:
+        elif angle_index == 1:
             dfs(i - 1, j + 1)
             dfs(i + 1, j - 1)
-        elif orient_angle == np.pi/2:
+        elif angle_index == 2:
             dfs(i - 1, j)
             dfs(i + 1, j)
-        elif orient_angle == 3*np.pi/4:
+        elif angle_index == 3:
             dfs(i - 1, j - 1)
             dfs(i + 1, j + 1)
 
+    # complete edges for every strong edge pt
     for i in range(len(strong_coords[0])):
         x = strong_coords[0][i]
         y = strong_coords[1][i]
