@@ -20,12 +20,12 @@ def filteredGradient(im, sigma):
     gaussian = np.expand_dims(gaussian, 0)
     first_der = -x * np.exp(-(x**2) / (2 * sigma**2)) / (np.sqrt(2 * np.pi) * sigma**3)
     first_der = np.expand_dims(first_der, 0)
-
-    im_blurred = cv2.filter2D(im, ddepth = -1, kernel = gaussian)
-    im_blurred = cv2.filter2D(im_blurred, ddepth = -1, kernel = gaussian.T)
    
-    Fx = cv2.filter2D(im_blurred, ddepth = -1, kernel = first_der)
-    Fy = cv2.filter2D(im_blurred, ddepth = -1, kernel = first_der.T)
+    Fx = cv2.filter2D(im, ddepth = -1, kernel = gaussian.T)
+    Fx = cv2.filter2D(Fx, ddepth = -1, kernel = first_der)
+
+    Fy = cv2.filter2D(im, ddepth = -1, kernel = gaussian)
+    Fy = cv2.filter2D(Fy, ddepth = -1, kernel = first_der.T)
     return Fx, Fy
 
 
